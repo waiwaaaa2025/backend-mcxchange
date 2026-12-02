@@ -63,7 +63,7 @@ function allMatch(names: string[], fn: (n: string) => boolean | null): boolean |
 }
 
 /** IDs often come back ALL CAPS; make them readable before saving as account name. */
-function tidy(name: string): string {
+export function tidy(name: string): string {
   return name === name.toUpperCase()
     ? name.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_m, p, c) => p + c.toUpperCase())
     : name;

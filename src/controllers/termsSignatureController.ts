@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { AuthRequest } from '../types';
 import { User, UserRole, UserTermsAcceptance } from '../models';
 import { emailService } from '../services/emailService';
-import { buildNameCheck, namesMatch, sameNameText } from '../services/identityNameService';
+import { buildNameCheck, namesMatch, sameNameText, idFullName, isCleanIdName, tidy } from '../services/identityNameService';
 import logger from '../utils/logger';
 import { asyncHandler } from '../middleware/errorHandler';
 
@@ -24,6 +24,17 @@ export const CARD_AUTH_VERSION = 'card-auth-1.0';
 const clientIp = (req: AuthRequest) =>
   (req.headers['x-forwarded-for']?.toString().split(',')[0].trim()) || req.ip || undefined;
 const esc = (v: any) => String(v ?? '').replace(/[<>&"]/g, '');
+
+/**
+ * The name the signature must match, as shown to the member: the ID name when
+ * the ID read is clean (the account name only if it already matches the ID).
+ * null = no usable ID name (none on file, or garbled), so any full name is accepted.
+ */
+function requiredSignatureName(user: any): string | null {
+  const raw = idFullName(user);
+  if (!raw || !isCleanIdName(raw)) return null;
+  return namesMatch(user.identityFirstName, user.identityLastName, user.name) ? user.name : tidy(raw);
+}
 
 interface Pending {
   tos: boolean;
@@ -67,7 +78,7 @@ export const getTermsSignatureStatus = asyncHandler(async (req: AuthRequest, res
       required: pending.tos || !!pending.nameChange || !!pending.card,
       ...pending,
       // Signature must match the ID name when we have one.
-      signatureMustMatch: user?.identityFirstName || user?.identityLastName ? user.name : null,
+      signatureMustMatch: user ? requiredSignatureName(user) : null,
     },
   });
 });
@@ -83,9 +94,9 @@ export const signTerms = asyncHandler(async (req: AuthRequest, res: Response): P
     res.status(400).json({ success: false, error: 'Type your full legal name (first and last) as your signature.' });
     return;
   }
-  if ((user.identityFirstName || user.identityLastName) &&
-      namesMatch(user.identityFirstName, user.identityLastName, signatureName) === false) {
-    res.status(400).json({ success: false, error: `Your signature must match the name on your ID: ${user.name}.` });
+  const mustMatch = requiredSignatureName(user);
+  if (mustMatch && namesMatch(user.identityFirstName, user.identityLastName, signatureName) === false) {
+    res.status(400).json({ success: false, error: `Your signature must match the name on your ID: ${mustMatch}.` });
     return;
   }
   if (pending.tos && req.body?.agreed !== true) {
