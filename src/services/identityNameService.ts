@@ -30,10 +30,13 @@ function tokens(name?: string | null): string[] {
 export function namesMatch(referenceFirst: string | null | undefined, referenceLast: string | null | undefined, other: string | null | undefined): boolean | null {
   const first = tokens(referenceFirst);
   const last = tokens(referenceLast);
-  const o = new Set(tokens(other));
-  if ((!first.length && !last.length) || !o.size) return null;
-  const firstOk = !first.length || o.has(first[0]);
-  const lastOk = !last.length || last.some((t) => o.has(t));
+  const otherTokens = tokens(other);
+  if ((!first.length && !last.length) || !otherTokens.length) return null;
+  // ID reads are sometimes cut short ("GASPARY" for "Gasparyan"): a reference
+  // word of 6+ letters also matches a longer word that starts with it.
+  const has = (t: string) => otherTokens.some((o) => o === t || (t.length >= 6 && o.startsWith(t)));
+  const firstOk = !first.length || has(first[0]);
+  const lastOk = !last.length || last.some(has);
   return firstOk && lastOk;
 }
 
