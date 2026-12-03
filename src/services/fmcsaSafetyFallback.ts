@@ -52,13 +52,12 @@ function smsDate(v: unknown): string {
 
 const n = (v: unknown) => parseInt(String(v ?? ''), 10) || 0;
 
+// LINQ often sends inspection totals with no records behind them (the page then
+// shows "3 inspections" with no dates/levels), so missing records alone triggers
+// the fill; FMCSA's totals replace LINQ's so counts and the list agree.
 function isEmpty(report: any): boolean {
   const records = report?.inspections?.records;
-  if (Array.isArray(records) && records.length > 0) return false;
-  const totals = report?.safety?.inspectionTotals || {};
-  if (n(totals.total) > 0 || n(totals.driver) > 0 || n(totals.vehicle) > 0) return false;
-  const breakdown = report?.safety?.violationBreakdown || {};
-  return !Object.values(breakdown).some((v) => n(v) > 0);
+  return !(Array.isArray(records) && records.length > 0);
 }
 
 /**
