@@ -10,6 +10,8 @@ import {
   getStripePaymentHistory,
   createSubscriptionCheckout,
   cancelSubscription,
+  getDataqSubscription,
+  cancelDataqSubscription,
   verifySubscription,
   createPremiumRequest,
   getPremiumRequests,
@@ -49,6 +51,8 @@ router.get('/subscription', getSubscription);
 router.post('/subscription/checkout', createSubscriptionCheckout);
 router.post('/subscription/cancel', cancelSubscription);
 router.post('/subscription/verify', verifySubscription);
+router.get('/dataq/subscription', getDataqSubscription);
+router.post('/dataq/cancel', cancelDataqSubscription);
 
 // Everything below requires buyer (or admin) role.
 router.use(buyerOnly);

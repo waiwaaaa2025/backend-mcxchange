@@ -93,8 +93,10 @@ export function buildNameCheck(user: any): NameCheck {
     cardholderName: card,
     idMatchesAccount: idName ? namesMatch(user.identityFirstName, user.identityLastName, user.name) : null,
     idMatchesSignup: idName ? namesMatch(user.identityFirstName, user.identityLastName, signupName) : null,
-    cardMatchesId: idName && card ? allMatch(cards, (c) => namesMatch(user.identityFirstName, user.identityLastName, c)) : null,
-    cardMatchesAccount: card ? allMatch(cards, (c) => namesMatch(accFirst, accLast, c)) : null,
+    // A one-word card name ("Vaiva") can't be compared to a full name: skip it
+    // rather than flag the member's own card as someone else's.
+    cardMatchesId: idName && card ? allMatch(cards, (c) => (tokens(c).length < 2 ? null : namesMatch(user.identityFirstName, user.identityLastName, c))) : null,
+    cardMatchesAccount: card ? allMatch(cards, (c) => (tokens(c).length < 2 ? null : namesMatch(accFirst, accLast, c))) : null,
   };
 }
 

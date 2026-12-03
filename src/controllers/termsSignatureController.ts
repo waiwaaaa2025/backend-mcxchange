@@ -96,7 +96,10 @@ export const signTerms = asyncHandler(async (req: AuthRequest, res: Response): P
   }
   const mustMatch = requiredSignatureName(user);
   if (mustMatch && namesMatch(user.identityFirstName, user.identityLastName, signatureName) === false) {
-    res.status(400).json({ success: false, error: `Your signature must match the name on your ID: ${mustMatch}.` });
+    res.status(400).json({
+      success: false,
+      error: `Please sign with the name exactly as it appears on your verified ID: ${mustMatch}. "${signatureName}" doesn't match it.`,
+    });
     return;
   }
   if (pending.tos && req.body?.agreed !== true) {

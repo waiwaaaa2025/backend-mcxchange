@@ -500,54 +500,10 @@ class CreditService {
   /**
    * Handle subscription cancellation (from webhook or user request)
    */
-  async cancelSubscription(userId: string, cancelAtPeriodEnd: boolean = true): Promise<Subscription> {
-    const subscription = await Subscription.findOne({
-      where: { userId },
-    });
-
-    if (!subscription) {
-      throw new NotFoundError('Subscription');
-    }
-
-    if (subscription.status !== SubscriptionStatus.ACTIVE) {
-      throw new ForbiddenError('No active subscription to cancel');
-    }
-
-    // Cancel in Stripe if we have a subscription ID
-    const stripeSubId = (subscription as SubscriptionWithStripe).stripeSubscriptionId;
-    if (stripeSubId) {
-      try {
-        if (cancelAtPeriodEnd) {
-          await stripeService.cancelSubscription(stripeSubId);
-        } else {
-          // Immediate cancellation
-          await stripeService.cancelSubscription(stripeSubId);
-        }
-      } catch (stripeError) {
-        logger.error('Failed to cancel Stripe subscription', { userId, stripeSubId, error: stripeError });
-        // Continue with local cancellation
-      }
-    }
-
-    await subscription.update({
-      status: cancelAtPeriodEnd ? SubscriptionStatus.ACTIVE : SubscriptionStatus.CANCELLED,
-      cancelledAt: new Date(),
-      // Keep end date to allow using remaining credits
-      endDate: subscription.renewalDate,
-    });
-
-    // Send cancellation email
-    const user = await User.findByPk(userId);
-    if (user) {
-      try {
-        // You could create a specific cancellation email template
-        logger.info('Subscription cancelled', { userId, cancelAtPeriodEnd });
-      } catch (emailError) {
-        logger.error('Failed to send cancellation email', { userId, error: emailError });
-      }
-    }
-
-    return subscription;
+  // Same member cancel flow as /buyer/subscription/cancel (Stripe + DB in step).
+  async cancelSubscription(userId: string): Promise<any> {
+    const { cancelMemberSubscription } = await import('./subscriptionCancelService');
+    return (await cancelMemberSubscription(userId)).subscription;
   }
 
   /**

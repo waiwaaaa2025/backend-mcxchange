@@ -450,6 +450,17 @@ export const cancelSubscription = asyncHandler(async (req: AuthRequest, res: Res
   });
 });
 
+// DataQ ($19.99 standalone) — renewal status + self-service cancel
+export const getDataqSubscription = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { getDataqSubscription: get } = await import('../services/subscriptionCancelService');
+  res.json({ success: true, data: await get(req.user!.id) });
+});
+
+export const cancelDataqSubscription = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { cancelDataqSubscription: cancel } = await import('../services/subscriptionCancelService');
+  res.json({ success: true, data: await cancel(req.user!.id) });
+});
+
 // Verify and fulfill subscription after Stripe checkout success
 // This is called by frontend when redirected back from Stripe with success=true
 export const verifySubscription = asyncHandler(async (req: AuthRequest, res: Response) => {

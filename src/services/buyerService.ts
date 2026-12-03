@@ -319,37 +319,10 @@ class BuyerService {
   }
 
   // Cancel subscription
+  // Member self-service cancel — Stripe + DB kept in step (see subscriptionCancelService).
   async cancelSubscription(buyerId: string) {
-    const subscription = await Subscription.findOne({
-      where: { userId: buyerId },
-    });
-
-    if (!subscription) {
-      throw new NotFoundError('No active subscription found');
-    }
-
-    if (subscription.status !== 'ACTIVE') {
-      throw new BadRequestError('Subscription is not active');
-    }
-
-    // Cancel in Stripe
-    if (subscription.stripeSubId) {
-      const cancelled = await stripeService.cancelSubscription(subscription.stripeSubId, false);
-      if (!cancelled) {
-        throw new BadRequestError('Failed to cancel subscription');
-      }
-    }
-
-    // Update subscription status
-    await subscription.update({
-      status: 'CANCELLED',
-      cancelledAt: new Date(),
-    });
-
-    return {
-      message: 'Subscription cancelled successfully',
-      subscription,
-    };
+    const { cancelMemberSubscription } = await import('./subscriptionCancelService');
+    return cancelMemberSubscription(buyerId);
   }
 
   // Verify and fulfill subscription after Stripe checkout
