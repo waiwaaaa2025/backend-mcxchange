@@ -151,3 +151,47 @@ export async function cancelDataqSubscription(userId: string): Promise<CancelRes
     <p>${message}</p>`, message);
   return { message, endsAt: when && endsAt ? endsAt.toISOString() : null };
 }
+
+// ---------------- Undo (keep my plan) ----------------
+// Only a cancellation still waiting for its period end can be undone: Stripe
+// simply resumes renewing it on the same card and date. A plan that already
+// ended needs a new checkout.
+
+export async function resumeMemberSubscription(userId: string): Promise<CancelResult> {
+  const subscription: any = await Subscription.findOne({ where: { userId }, order: [['updatedAt', 'DESC']] });
+  if (!subscription || subscription.status !== SubscriptionStatus.ACTIVE || !subscription.cancelledAt) {
+    throw new BadRequestError('There is no cancelled plan to restore. To start a new plan, choose one below.');
+  }
+  const sub = subscription.stripeSubId ? await retrieve(subscription.stripeSubId) : null;
+  if (!sub || !['active', 'trialing'].includes(sub.status)) {
+    throw new BadRequestError('This plan has already ended, so it can\'t be restored. Choose a plan below to subscribe again.');
+  }
+  if (sub.cancel_at_period_end && !(await stripeService.reactivateSubscription(sub.id))) {
+    throw new BadRequestError('We could not restore your plan right now. Please try again or contact info@domilea.com.');
+  }
+  const renews = periodEnd(sub) || subscription.renewalDate || null;
+  await subscription.update({ cancelledAt: null, ...(renews ? { renewalDate: renews } : {}) });
+  logger.info('Member restored subscription', { userId, plan: subscription.plan, stripeSubId: sub.id });
+
+  const planName = String(subscription.plan).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  const message = `Your ${planName} plan is back on. It renews on ${fmt(renews) || 'your next billing date'}.`;
+  await Notification.create({ userId, type: NotificationType.PAYMENT, title: 'Subscription Restored', message } as any)
+    .catch((e: Error) => logger.warn('Resume notification failed', { error: e.message }));
+  return { message, endsAt: null, subscription };
+}
+
+export async function resumeDataqSubscription(userId: string): Promise<CancelResult> {
+  const user: any = await User.findByPk(userId);
+  const sub = user?.carrierPulseStripeSubId ? await retrieve(user.carrierPulseStripeSubId) : null;
+  if (!sub || !['active', 'trialing'].includes(sub.status) || !sub.cancel_at_period_end) {
+    throw new BadRequestError('There is no cancelled DataQ subscription to restore.');
+  }
+  if (!(await stripeService.reactivateSubscription(sub.id))) {
+    throw new BadRequestError('We could not restore DataQ right now. Please try again or contact info@domilea.com.');
+  }
+  logger.info('Member restored DataQ', { userId, stripeSubId: sub.id });
+  const message = `DataQ is back on. It renews on ${fmt(periodEnd(sub)) || 'your next billing date'}.`;
+  await Notification.create({ userId, type: NotificationType.PAYMENT, title: 'DataQ Restored', message } as any)
+    .catch((e: Error) => logger.warn('Resume notification failed', { error: e.message }));
+  return { message, endsAt: null };
+}

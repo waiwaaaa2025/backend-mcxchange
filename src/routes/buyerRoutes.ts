@@ -12,6 +12,8 @@ import {
   cancelSubscription,
   getDataqSubscription,
   cancelDataqSubscription,
+  resumeSubscription,
+  resumeDataqSubscription,
   verifySubscription,
   createPremiumRequest,
   getPremiumRequests,
@@ -53,6 +55,8 @@ router.post('/subscription/cancel', cancelSubscription);
 router.post('/subscription/verify', verifySubscription);
 router.get('/dataq/subscription', getDataqSubscription);
 router.post('/dataq/cancel', cancelDataqSubscription);
+router.post('/subscription/resume', resumeSubscription);
+router.post('/dataq/resume', resumeDataqSubscription);
 
 // Everything below requires buyer (or admin) role.
 router.use(buyerOnly);

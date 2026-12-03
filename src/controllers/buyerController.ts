@@ -461,6 +461,17 @@ export const cancelDataqSubscription = asyncHandler(async (req: AuthRequest, res
   res.json({ success: true, data: await cancel(req.user!.id) });
 });
 
+// Undo a pending cancellation (plan / DataQ)
+export const resumeSubscription = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { resumeMemberSubscription } = await import('../services/subscriptionCancelService');
+  res.json({ success: true, data: await resumeMemberSubscription(req.user!.id) });
+});
+
+export const resumeDataqSubscription = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { resumeDataqSubscription: resume } = await import('../services/subscriptionCancelService');
+  res.json({ success: true, data: await resume(req.user!.id) });
+});
+
 // Verify and fulfill subscription after Stripe checkout success
 // This is called by frontend when redirected back from Stripe with success=true
 export const verifySubscription = asyncHandler(async (req: AuthRequest, res: Response) => {
